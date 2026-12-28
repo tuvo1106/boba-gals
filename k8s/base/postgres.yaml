@@ -36,6 +36,8 @@ spec:
       containers:
         - name: postgres
           image: postgres:16
+          # Without these the server logs the row it refused, or the statement, phone number and all (§13.5, ADR-0040).
+          args: ["postgres", "-c", "log_error_verbosity=terse", "-c", "log_min_error_statement=panic"]
           ports:
             - name: postgres
               containerPort: 5432
