@@ -962,6 +962,7 @@ One `admin_users` table (`email`, `password_digest` via `has_secure_password`), 
 ### 13.5 Data hygiene
 
 - `customer_phone` never appears in logs (`config.filter_parameters += [:customer_phone]`), API responses (excluded from all serializers except the admin order view), or any broadcast payload. The board privacy rule (§3) extends to every ActionCable channel.
+- `customer_phone` never appears in a trace either (§15). Filtering parameters does not cover that: a Postgres error quotes the row it refused (`DETAIL: Failing row contains (…)`), and an OpenTelemetry span records an exception's message, and its backtrace with the message in it, unless told not to.
 - Secrets come from the environment only (§14.6). `stores.scheduler_config` must never contain a secret.
 
 ---
@@ -1036,7 +1037,7 @@ Plus one k8s-ism: ActionCable **must** use the Redis adapter (`config/cable.yml:
 ### 14.6 Configuration
 
 - **Secret** (k8s Secret): `DATABASE_URL`, `REDIS_URL`, `RAILS_MASTER_KEY`, `SEED_ADMIN_PASSWORD`, later `TWILIO_*`. Postgres' own `POSTGRES_USER`/`POSTGRES_PASSWORD`/`POSTGRES_DB` belong here too, beside `DATABASE_URL` rather than split into the ConfigMap — a connection string and the `initdb` values that have to agree with it drift the moment they live in two objects.
-- **ConfigMap**: `RAILS_ENV`, `KIOSK_IPS`, log level, `ACTIONCABLE_ALLOWED_ORIGINS` (§14.5).
+- **ConfigMap**: `RAILS_ENV`, `KIOSK_IPS`, log level, `ACTIONCABLE_ALLOWED_ORIGINS` (§14.5), and optionally `OTEL_EXPORTER_OTLP_ENDPOINT`, without which tracing is off (§15).
 - `SEED_ADMIN_PASSWORD` is deploy-critical, not a convenience: `db/seeds.rb` falls back to a placeholder, and with `db:prepare` in the rollout path (§14.2) that fallback becomes the live admin password on the first deploy.
 - `stores.scheduler_config` stays in Postgres — it is runtime tuning owned by the dashboard's "apply to store" flow (§10.6), not deploy config. Never move it to env.
 
@@ -1048,6 +1049,14 @@ The simulator already defined what matters (§10.4). Production watches **the sa
 
 - **Logs:** structured JSON (lograge), tagged with request id and `store_id`. `customer_phone` filtered (§13.5).
 - **Metrics:** Prometheus via `yabeda-rails` + `yabeda-sidekiq` + `yabeda-prometheus`, scraped from `/metrics` by kube-prometheus-stack. Beyond the framework defaults, emit the business gauges/histograms from §10.4: queue depth, wait-time histogram labeled by order-size class, ETA signed error, quality-breach counter, remake counter. One Grafana dashboard mirroring the §10.4 headline chart (small-order p90 vs. large-order rate).
+- **Traces:** OpenTelemetry, using the stock Ruby SDK and instrumentation gems, exported as OTLP over HTTP. A metric says that marking a drink finished got slow; a trace says which query, Redis call or job made it slow. One trace follows a request from the controller, through Postgres and Redis, into the Sidekiq jobs it enqueued.
+  - **Off unless `OTEL_EXPORTER_OTLP_ENDPOINT` is set.** Without it no instrumentation is installed: absent, not failing quietly. The endpoint is any OTLP backend; nothing here names a vendor. If the backend is down, the shop does not notice.
+  - **A job continues the trace of the request that enqueued it.** This has to be asked for (`propagation_style: :child`): the instrumentation's default starts a new trace and links the two. For the debounced and throttled jobs (§7.2, §9.2), that request is the one that claimed the window, so a trace *without* the job is normal: another request's job did the work. `sidekiq-cron` jobs start traces of their own.
+  - **What a span may hold:** SQL and Redis commands with their values replaced by `?`, never bound parameters; ids; an exception's class and backtrace lines, never its message (§13.5). No request or response body, and no job arguments.
+  - **Not traced:** `/cable`, where one shift-long websocket would read as an hours-long request (§9.2); `/metrics`; and the probes (§14.3).
+  - **No spans inside the scheduler or the simulator.** `pick_next` is pure (§6.2) and the simulator runs it unmodified (§10.1); a span reads a clock and does I/O. The caller may time the call.
+  - **Traces are for finding causes, not for counting.** A backend may keep only a sample, so every number in §10.4 still comes from the metrics above.
+  - Log lines carry the trace id beside the request id, so that a line leads to its trace.
 - **Errors:** Sentry (free tier), wired in at deploy time (build step 4), not after the first silent 500.
 - **Retention:** `scheduler_events` is the audit trail and replay source; it grows forever by design. At this volume that's megabytes per month — ignore it until it hurts, then prune rows older than 12 months. Never prune before replay calibration (§10.5 #5) has used them.
 
@@ -1211,3 +1220,9 @@ The alternative, RDB snapshots, would lose everything since the last snapshot (�
 writes; the `allkeys-*` policies delete existing keys to make room. Anything holding a work
 queue wants `noeviction`, because the keys an LRU policy would quietly discard are jobs
 nobody has run yet (§14.2).
+
+**Trace** — the record of one request's path through the system: a tree of **spans**, each a
+timed piece of work (a controller action, a query, a job) that names its parent (§15).
+
+**OTLP** — the OpenTelemetry Protocol, the format an instrumented program sends its traces in.
+Most tracing backends accept it, which is what keeps the choice of backend out of the code (§15).
