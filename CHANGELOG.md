@@ -681,6 +681,9 @@ Categories, in this order:
   because tests use a different adapter. Caught by exercising the running container.
 
 ### Security
+- **Updated 19 libraries with known security problems**, Rails 8.1.4.1 among them. Two were rated critical:
+  file storage, which the shop does not use, and the websocket library behind the kitchen display and the
+  board, which it does.
 - **`OrderChannel` subscriptions are now rate-limited by IP, closing the second door to
   pickup-code enumeration** (§13.2, issue #39). Rack::Attack throttles the REST mirror of
   this lookup (`GET /orders/:pickup_code`) at 60/min per IP, but sees a websocket upgrade as
