@@ -28,6 +28,8 @@ x-api-base: &api-base
 services:
   postgres:
     image: postgres:16
+    # Without these the server logs the row it refused, or the statement, phone number and all (§13.5, ADR-0040).
+    command: ["postgres", "-c", "log_error_verbosity=terse", "-c", "log_min_error_statement=panic"]
     environment:
       POSTGRES_PASSWORD: postgres
     ports: ["5432:5432"]

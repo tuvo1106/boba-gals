@@ -42,6 +42,8 @@ ActiveRecord::Base.transaction do
   out[:no_request] = spans { Store.count; BobaGals::REDIS.with(&:ping) }
 
   tracer = OpenTelemetry.tracer_provider.tracer("probe")
+  # As Postgres words it by default, so that this proves the tracing rule without ADR-0040's help.
+  ActiveRecord::Base.connection.raw_connection.set_error_verbosity(PG::PQERRORS_DEFAULT)
   out[:refused_row] = spans do
     ActiveRecord::Base.transaction(requires_new: true) do
       tracer.in_span("job", kind: :consumer) do

@@ -681,6 +681,10 @@ Categories, in this order:
   because tests use a different adapter. Caught by exercising the running container.
 
 ### Security
+- **A customer's phone number could be printed in the logs** (§13.5, ADR-0040) when the database refused
+  an order: Postgres quotes the whole row in its error, and both the app and Postgres itself logged it.
+  Neither does now. Logs written before this may still hold numbers, so delete them if you kept any.
+  Deploying this restarts the database pod once.
 - **`OrderChannel` subscriptions are now rate-limited by IP, closing the second door to
   pickup-code enumeration** (§13.2, issue #39). Rack::Attack throttles the REST mirror of
   this lookup (`GET /orders/:pickup_code`) at 60/min per IP, but sees a websocket upgrade as
