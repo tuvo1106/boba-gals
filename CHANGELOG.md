@@ -21,6 +21,10 @@ Categories, in this order:
 ## [Unreleased]
 
 ### Added
+- **Requests can be traced** (§15, ADR-0039). Set `OTEL_EXPORTER_OTLP_ENDPOINT` to any OpenTelemetry
+  backend and each request shows its queries, its Redis calls and the background jobs it started, with
+  the trace id on its log lines. Off by default. Customers' phone numbers are never in a trace, not
+  even when the database quotes one in an error.
 - **The API contract between Rails and the frontend is now generated, not maintained by
   hand in two places** (§9.1, §11, ADR-0002, ADR-0030). `docs/api/openapi.yaml` is
   generated from the request specs via `rswag`; `frontend/src/api/generated.ts` is

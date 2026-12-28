@@ -41,6 +41,15 @@ gem "rack-cors", "~> 3.0"
 # pod grant its own 10/min instead of enforcing one limit across both.
 gem "rack-attack", "~> 6.7"
 
+# Tracing (§15, ADR-0039). `require: false`: config/initializers/opentelemetry.rb loads these
+# only when an OTLP endpoint is configured, so without one they are not in the process at all.
+gem "opentelemetry-sdk", "~> 1.14", require: false
+gem "opentelemetry-exporter-otlp", "~> 0.37", require: false
+gem "opentelemetry-instrumentation-action_pack", "~> 0.19", require: false
+gem "opentelemetry-instrumentation-pg", "~> 0.37", require: false
+gem "opentelemetry-instrumentation-redis", "~> 0.29", require: false
+gem "opentelemetry-instrumentation-sidekiq", "~> 0.29", require: false
+
 # Metrics (§15), scraped from /metrics by kube-prometheus-stack. `web` gets
 # that route for free from config/routes.rb; `worker` runs no HTTP server at
 # all, so yabeda-sidekiq's metrics need a standalone exporter thread started

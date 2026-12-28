@@ -26,3 +26,6 @@ data:
   # once cert-manager lands (§14.5) and wrong before it. The dev overlay sets
   # the plain-http origin kind serves on; a real deploy sets its https host.
   ACTIONCABLE_ALLOWED_ORIGINS: ""
+  # Where to send traces (§15), e.g. http://collector.monitoring:4318. Empty means off: the tracing
+  # gems are not even loaded.
+  OTEL_EXPORTER_OTLP_ENDPOINT: ""
