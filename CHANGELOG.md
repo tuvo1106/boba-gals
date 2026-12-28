@@ -681,6 +681,8 @@ Categories, in this order:
   because tests use a different adapter. Caught by exercising the running container.
 
 ### Security
+- **Updated 13 frontend libraries with known security problems.** Two are part of the site itself, the page
+  router; the other eleven, the one rated critical among them, only build and test it.
 - **`OrderChannel` subscriptions are now rate-limited by IP, closing the second door to
   pickup-code enumeration** (§13.2, issue #39). Rack::Attack throttles the REST mirror of
   this lookup (`GET /orders/:pickup_code`) at 60/min per IP, but sees a websocket upgrade as
