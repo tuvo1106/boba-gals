@@ -681,6 +681,9 @@ Categories, in this order:
   because tests use a different adapter. Caught by exercising the running container.
 
 ### Security
+- **Updated 19 libraries with known security problems**, Rails 8.1.4.1 among them. Two were rated critical:
+  file storage, which the shop does not use, and the websocket library behind the kitchen display and the
+  board, which it does.
 - **A customer's phone number could be printed in the logs** (§13.5, ADR-0040) when the database refused
   an order: Postgres quotes the whole row in its error, and both the app and Postgres itself logged it.
   Neither does now. Logs written before this may still hold numbers, so delete them if you kept any.
