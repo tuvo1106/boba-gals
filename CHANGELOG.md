@@ -681,6 +681,10 @@ Categories, in this order:
   because tests use a different adapter. Caught by exercising the running container.
 
 ### Security
+- **A customer's phone number could be printed in the logs** (§13.5, ADR-0040) when the database refused
+  an order: Postgres quotes the whole row in its error, and both the app and Postgres itself logged it.
+  Neither does now. Logs written before this may still hold numbers, so delete them if you kept any.
+  Deploying this restarts the database pod once.
 - **Updated 13 frontend libraries with known security problems.** Two are part of the site itself, the page
   router; the other eleven, the one rated critical among them, only build and test it.
 - **`OrderChannel` subscriptions are now rate-limited by IP, closing the second door to
